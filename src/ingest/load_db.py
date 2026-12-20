@@ -9,7 +9,11 @@ Rodar da raiz do projeto: python3 src/ingest/load_db.py
 """
 import csv
 import sqlite3
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dedup import calcular_work_keys  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2]
 DB_PATH = RAIZ / "db" / "livros.sqlite"
@@ -18,6 +22,15 @@ CATALOGO_CSV = RAIZ / "data" / "raw" / "catalogo_semente.csv"
 HISTORICO_CSV = RAIZ / "data" / "raw" / "historico_leitura.csv"
 SINOPSES_HISTORICO_CSV = RAIZ / "data" / "interim" / "sinopses_historico.csv"
 SINOPSES_CATALOGO_CSV = RAIZ / "data" / "interim" / "sinopses_catalogo.csv"
+EQUIVALENTES_CSV = RAIZ / "data" / "raw" / "obras_equivalentes.csv"
+
+
+def carregar_equivalentes():
+    """(titulo, autor) -> work_key, para edições do mesmo livro com títulos diferentes."""
+    if not EQUIVALENTES_CSV.exists():
+        return {}
+    with open(EQUIVALENTES_CSV, newline="", encoding="utf-8") as f:
+        return {(r["titulo"], r["autor"]): r["work_key"] for r in csv.DictReader(f)}
 
 
 def criar_schema(conn):
@@ -34,6 +47,7 @@ def carregar_sinopses(caminho):
 
 def carregar_catalogo(conn):
     sinopses = carregar_sinopses(SINOPSES_CATALOGO_CSV)
+    equivalentes = carregar_equivalentes()
     with open(CATALOGO_CSV, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows = []
@@ -45,10 +59,12 @@ def carregar_catalogo(conn):
                 r["tipo_premio"], r["editora_fonte"], r["forma"], r["premio"],
                 sinopse, confianca,
             ))
+    chaves = calcular_work_keys([(r[0], r[1], r[9]) for r in rows], equivalentes)
+    rows = [r + (k,) for r, k in zip(rows, chaves)]
     conn.executemany(
         """INSERT OR IGNORE INTO obra
-           (titulo, autor, idioma_original, pais_autor, ano_premio, tipo_premio, editora_fonte, forma, premio, sinopse, confianca_sinopse)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           (titulo, autor, idioma_original, pais_autor, ano_premio, tipo_premio, editora_fonte, forma, premio, sinopse, confianca_sinopse, work_key)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         rows,
     )
     n_com_sinopse = sum(1 for r in rows if r[9])
@@ -67,12 +83,12 @@ def carregar_historico(conn):
                 float(r["nota"]) if r["nota"] else None,
                 int(r["abandonei"]) if r["abandonei"] else 0,
                 r["editora"], r["porte_editora"], r["pais_autor"], r["forma"],
-                sinopse, confianca,
+                sinopse, confianca, r.get("fonte_descoberta") or None,
             ))
     conn.executemany(
         """INSERT INTO leitura
-           (titulo, autor, data_leitura, nota, abandonei, editora, porte_editora, pais_autor, forma, sinopse, confianca_sinopse)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           (titulo, autor, data_leitura, nota, abandonei, editora, porte_editora, pais_autor, forma, sinopse, confianca_sinopse, fonte_descoberta)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         rows,
     )
     n_com_sinopse = sum(1 for r in rows if r[9])
@@ -81,6 +97,7 @@ def carregar_historico(conn):
 
 if __name__ == "__main__":
     DB_PATH.parent.mkdir(exist_ok=True)
+    DB_PATH.unlink(missing_ok=True)  # banco é reproduzível; evita duplicar leituras ao recarregar
     conn = sqlite3.connect(DB_PATH)
     criar_schema(conn)
     n_obras, n_obras_sinopse = carregar_catalogo(conn)

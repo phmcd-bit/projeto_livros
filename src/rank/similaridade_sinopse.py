@@ -42,7 +42,7 @@ def carregar_dados(conn):
         "SELECT titulo, autor, nota, sinopse FROM leitura WHERE sinopse IS NOT NULL"
     ).fetchall()
     obras = conn.execute(
-        "SELECT titulo, autor, pais_autor, forma, sinopse FROM obra WHERE sinopse IS NOT NULL"
+        "SELECT titulo, autor, pais_autor, forma, sinopse, work_key FROM obra WHERE sinopse IS NOT NULL"
     ).fetchall()
     return leituras, obras
 
@@ -70,7 +70,7 @@ def main():
     conn.close()
 
     textos_leituras = [s for *_x, s in leituras]
-    textos_obras = [s for *_x, s in obras]
+    textos_obras = [o[4] for o in obras]  # índice 4 = sinopse
 
     vectorizer = TfidfVectorizer(stop_words=STOPWORDS_PT)
     matriz_geral = vectorizer.fit_transform(textos_leituras + textos_obras)
@@ -82,17 +82,27 @@ def main():
     similaridades = cosine_similarity(perfil, matriz_obras)[0]
 
     candidatos = []
-    for (titulo, autor, pais, forma, _sinopse), sim in zip(obras, similaridades):
+    for (titulo, autor, pais, forma, _sinopse, work_key), sim in zip(obras, similaridades):
         if already_lido(titulo, autor, leituras):
             continue
-        candidatos.append((sim, titulo, autor, pais, forma))
+        candidatos.append((sim, titulo, autor, pais, forma, work_key))
 
     candidatos.sort(reverse=True)
 
+    # deduplicação por obra: edições do mesmo livro viram um item só (fica a de maior score)
+    vistos = {}
+    for sim, titulo, autor, pais, forma, work_key in candidatos:
+        if work_key in vistos:
+            vistos[work_key][5].append(titulo)
+        else:
+            vistos[work_key] = (sim, titulo, autor, pais, forma, [])
+    candidatos = list(vistos.values())
+
     print(f"Perfil montado com {n_livros_perfil} livros (nota >= {NOTA_MINIMA_PERFIL})\n")
     print(f"Top {N_RECOMENDACOES} recomendações (Fase 1 - sem diversificação):\n")
-    for i, (sim, titulo, autor, pais, forma) in enumerate(candidatos[:N_RECOMENDACOES], 1):
-        print(f"{i:2d}. [{sim:.3f}] {titulo} - {autor} ({pais}, {forma})")
+    for i, (sim, titulo, autor, pais, forma, outras) in enumerate(candidatos[:N_RECOMENDACOES], 1):
+        extra = f"  [também: {', '.join(outras)}]" if outras else ""
+        print(f"{i:2d}. [{sim:.3f}] {titulo} - {autor} ({pais}, {forma}){extra}")
 
 
 if __name__ == "__main__":

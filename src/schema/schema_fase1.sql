@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS obra (
     premio          TEXT,       -- ex: "International Booker Prize"
     sinopse         TEXT,       -- preenchida manualmente via pesquisa (Fase 1, passo 2)
     confianca_sinopse TEXT,     -- alta | media | baixa
+    work_key        TEXT,       -- identifica a OBRA; edições do mesmo livro compartilham a chave
     UNIQUE(titulo, autor)
 );
 
@@ -33,9 +34,11 @@ CREATE TABLE IF NOT EXISTS leitura (
     pais_autor      TEXT,
     forma           TEXT,
     sinopse         TEXT,       -- preenchida manualmente via pesquisa (Fase 1, passo 2)
-    confianca_sinopse TEXT      -- alta | media | baixa
+    confianca_sinopse TEXT,     -- alta | media | baixa
+    fonte_descoberta TEXT       -- booktok | sistema | amigo | livraria | outro
 );
 
+CREATE INDEX IF NOT EXISTS idx_obra_work  ON obra(work_key);
 CREATE INDEX IF NOT EXISTS idx_obra_pais   ON obra(pais_autor);
 CREATE INDEX IF NOT EXISTS idx_obra_forma  ON obra(forma);
 CREATE INDEX IF NOT EXISTS idx_leitura_pais  ON leitura(pais_autor);
