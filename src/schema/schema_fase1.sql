@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS leitura (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     titulo          TEXT NOT NULL,
     autor           TEXT,
-    data_leitura    TEXT,
+    data_leitura    TEXT,       -- ano (livros antigos) ou data de término AAAA-MM-DD
+    data_inicio     TEXT,       -- AAAA-MM-DD, quando conhecida
     nota            REAL,
     abandonei       INTEGER DEFAULT 0,
     editora         TEXT,

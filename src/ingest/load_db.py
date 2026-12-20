@@ -79,7 +79,7 @@ def carregar_historico(conn):
         for r in reader:
             sinopse, confianca = sinopses.get((r["titulo"], r["autor"]), (None, None))
             rows.append((
-                r["titulo"], r["autor"], r["data_leitura"],
+                r["titulo"], r["autor"], r["data_leitura"], r.get("data_inicio") or None,
                 float(r["nota"]) if r["nota"] else None,
                 int(r["abandonei"]) if r["abandonei"] else 0,
                 r["editora"], r["porte_editora"], r["pais_autor"], r["forma"],
@@ -87,11 +87,11 @@ def carregar_historico(conn):
             ))
     conn.executemany(
         """INSERT INTO leitura
-           (titulo, autor, data_leitura, nota, abandonei, editora, porte_editora, pais_autor, forma, sinopse, confianca_sinopse, fonte_descoberta)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           (titulo, autor, data_leitura, data_inicio, nota, abandonei, editora, porte_editora, pais_autor, forma, sinopse, confianca_sinopse, fonte_descoberta)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         rows,
     )
-    n_com_sinopse = sum(1 for r in rows if r[9])
+    n_com_sinopse = sum(1 for r in rows if r[10])
     return len(rows), n_com_sinopse
 
 

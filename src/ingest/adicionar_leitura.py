@@ -17,7 +17,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 HISTORICO = RAIZ / "data" / "raw" / "historico_leitura.csv"
 SINOPSES = RAIZ / "data" / "interim" / "sinopses_historico.csv"
-CAMPOS = ["titulo", "autor", "data_leitura", "nota", "abandonei", "editora",
+CAMPOS = ["titulo", "autor", "data_inicio", "data_leitura", "nota", "abandonei", "editora",
           "porte_editora", "pais_autor", "forma", "fonte_descoberta"]
 PORTES = ["multinacional", "media", "independente"]
 FORMAS = ["romance", "novela", "contos", "ensaio", "poesia", "hibrido", "nao_ficcao_narrativa"]
@@ -60,7 +60,8 @@ def main():
     anterior = next((l for l in reversed(linhas) if l["autor"].lower() == autor.lower()), {})
     nova = {
         "titulo": titulo, "autor": autor,
-        "data_leitura": perguntar("Ano de leitura", str(date.today().year)),
+        "data_inicio": perguntar("Início (AAAA-MM-DD; Enter se não souber)", obrigatorio=False),
+        "data_leitura": perguntar("Término (AAAA-MM-DD ou só o ano)", date.today().isoformat()),
         "nota": perguntar("Nota 1-5 (aceita 0,5)").replace(",", "."),
         "abandonei": "1" if perguntar("Abandonou? (s/n)", "n", ["s", "n"]) == "s" else "0",
         "editora": perguntar("Editora"),
